@@ -19,7 +19,7 @@ Gemini 피드백을 쓰려면 이 폴더의 `.env` 에 `GEMINI_API_KEY=...` (없
 
 ## Streamlit Community Cloud
 - Main file path: `Project/app.py`
-- Python 3.12
+- Python 3.12 또는 3.14 (requirements.txt 가 둘 다 지원)
 - Settings → Secrets: `GEMINI_API_KEY = "..."`
 - 저장소 루트의 `packages.txt` 로 libGL · 한글 폰트(fonts-noto-cjk)를 설치
 
