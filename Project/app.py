@@ -1,0 +1,139 @@
+"""
+Streamlit 앱: 스윙 영상 업로드 → main.run() 그대로 호출 → 결과 표시.
+
+실행 (이 폴더에서):
+  pip install -r requirements.txt
+  streamlit run app.py
+Streamlit Community Cloud: Main file path = Project/app.py, Secrets 에 GEMINI_API_KEY = "..." 
+"""
+
+import os
+import time
+
+import streamlit as st
+
+from calculate import METRIC_INFO, RESULT_GUIDE, md_escape as esc, metric_sections
+from main import ROOT, run
+from model import DEFAULT_MODEL, load_models
+
+st.set_page_config(page_title="골프 스윙 분석", layout="wide")
+
+# Gemini 키: 로컬은 .env, Streamlit Cloud 는 Secrets (st.secrets → 환경 변수로 넘김)
+try:
+    if "GEMINI_API_KEY" in st.secrets:
+        os.environ.setdefault("GEMINI_API_KEY", st.secrets["GEMINI_API_KEY"])
+except Exception:  # secrets 파일이 없으면 예외
+    pass
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(ROOT, ".env"))
+except ImportError:
+    pass
+HAS_KEY = bool(os.getenv("GEMINI_API_KEY"))
+
+
+@st.cache_resource(show_spinner="모델 불러오는 중 (최초 1회)...")
+def get_model(name, device):
+    return load_models(name, device or None)
+
+
+# ---- 사이드바: 입력 ----
+with st.sidebar:
+    st.header("설정")
+    view = st.radio("촬영 방향", ["face-on", "down-the-line"],
+                    format_func=lambda v: {"face-on": "정면 (face-on)", "down-the-line": "측면 (down-the-line)"}[v])
+    model_name, device = DEFAULT_MODEL, ""
+    use_llm = st.checkbox("LLM 피드백 생성 (Gemini)", value=HAS_KEY, disabled=not HAS_KEY)
+    if not HAS_KEY:
+        st.caption("GEMINI_API_KEY 가 설정되지 않아 AI 피드백 없이 분석합니다.")
+    test_mode = st.checkbox("시연용 데이터", value=False)
+
+st.title("Golf Swing Analyzer")
+up = st.file_uploader("Upload your golf swing video!", type=["mp4", "mov", "avi", "mkv"])
+
+if up is not None:
+    st.video(up)
+
+if up is not None and st.button("분석 시작", type="primary"):
+    stem = os.path.splitext(up.name)[0]
+    out_dir = os.path.join(ROOT, "output", "app_runs", f"{time.strftime('%Y%m%d_%H%M%S')}_{stem}")
+    os.makedirs(out_dir, exist_ok=True)
+    video_path = os.path.join(out_dir, up.name)
+    with open(video_path, "wb") as f:
+        f.write(up.getbuffer())
+
+    model = get_model(model_name, device)
+    with st.spinner("이벤트 검출 · 관절 추출 · 지표 계산 중..."):
+        try:
+            res = run(video_path, view, model, out_dir, use_llm=use_llm, test_mode=test_mode)
+        except Exception as e:
+            st.error(f"분석 실패: {e}")
+            st.stop()
+    st.session_state["result"] = (res, out_dir, view)
+
+# ---- 결과 (session_state 에 두어 위젯 조작 시에도 유지) ----
+# 종합 판단(총평 · 잘 된 점 · 개선할 점) → 세부 분석(그림 읽는 법 → 지표별 설명 · 그림 · 분포 · AI 설명 · 코치 조언 → 측정 신뢰도)
+if "result" in st.session_state:
+    res, out_dir, run_view = st.session_state["result"]
+    ev = res["events"]
+    fb = res["feedback"] or {}
+    expl = {m["metric"]: m["explanation"] for m in fb.get("metrics", [])}
+    adv = {m["metric"]: m.get("advice", "") for m in fb.get("metrics", [])}
+    if res["feedback"]:
+        st.header("종합 판단")
+        st.markdown(esc(fb.get("summary", "")))
+        c1, c2 = st.columns(2)
+        with c1:
+            st.success("**✅ 잘 된 점**\n\n" + ("\n".join(f"- {esc(t)}" for t in fb.get("strengths", [])) or "-"))
+        with c2:
+            st.warning("**⚠️ 개선할 점** (우선순위 순)\n\n"
+                       + ("\n".join(f"{n}. {esc(t)}" for n, t in enumerate(fb.get("improvements", []), 1))
+                          or "크게 고칠 점이 없어요."))
+        st.divider()
+    st.header("세부 분석")
+    st.markdown(esc(RESULT_GUIDE))
+
+    for i, (k, evs) in enumerate(metric_sections(run_view), 1):
+        title, desc = METRIC_INFO[k]
+        st.subheader(f"{i}. {title}({k})")
+        st.markdown(esc(desc))
+        cols = st.columns(2)
+        shown = [e for e in ("Top", "Impact") if (k, e) in res["metric_images"]]
+        for c, e in zip(cols, shown):
+            with c:
+                st.image(os.path.join(out_dir, res["metric_images"][(k, e)]),
+                         caption=f"{e}  (frame {ev['frames'][e]})", use_container_width=True)
+        if (k, "dist") in res["metric_images"]:
+            st.image(os.path.join(out_dir, res["metric_images"][(k, "dist")]), use_container_width=True)
+        if k in expl:
+            st.info(esc(expl[k]), icon="💬")
+            if adv.get(k):
+                st.success(esc(adv[k]), icon="🏌️")
+        elif not res["feedback"]:
+            st.caption("LLM 피드백을 끄고 실행해 AI 설명이 없습니다.")
+        st.divider()
+
+    if res["feedback"]:
+        if fb.get("reliability_note"):
+            st.subheader("측정 신뢰도")
+            st.markdown(esc(fb["reliability_note"]))
+
+    with st.expander("프로(GolfDB) 분포 비교표 — 핵심 지표"):
+        cmp_df = res["comparison"]
+        show = ["구간", "지표", "사용자 값", "프로 중앙값", "프로 p10", "프로 p90", "프로 내 백분위(%)", "등급", "판정", "신뢰도"]
+        st.dataframe(cmp_df[cmp_df["핵심 지표"]].reindex(columns=show), hide_index=True, use_container_width=True)
+        st.dataframe(cmp_df, hide_index=True, use_container_width=True)
+    with st.expander("관절 추출 프레임 (골퍼 확인용)"):
+        cols = st.columns(2)
+        for c, e in zip(cols, ("Top", "Impact")):
+            img = os.path.join(out_dir, f"{e}.jpg")
+            with c:
+                if os.path.exists(img):
+                    st.image(img, caption=f"{e}  frame {ev['frames'][e]}  (확률 {ev['conf'][e]:.2f})",
+                             use_container_width=True)
+                else:
+                    st.warning(f"{e} 프레임에서 사람을 찾지 못했습니다.")
+    with st.expander("LLM 프롬프트"):
+        st.code(res["prompt"], language=None)
+
+    st.caption(f"결과 저장 위치: {out_dir}")

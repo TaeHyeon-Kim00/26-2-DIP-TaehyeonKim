@@ -1,0 +1,16 @@
+# CPU 전용 torch (Streamlit Community Cloud 에는 GPU 가 없음. CUDA 판은 용량이 커서 설치가 실패하기 쉬움)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.4.0+cpu
+torchvision==0.19.0+cpu
+ultralytics==8.4.14
+streamlit==1.65.0
+numpy==1.26.4
+pandas>=2.2
+scipy>=1.11
+matplotlib>=3.8
+pillow>=10.0
+PyYAML>=6.0
+opencv-python-headless>=4.8
+google-genai>=2.33,<3
+python-dotenv>=1.0
+pydantic>=2.11
