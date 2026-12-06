@@ -231,8 +231,11 @@ def draw_metric(img, kp, metric, row=None, event="", out_h=480):
         top, bot = min(sh[1], hip[1]) - 10, ank[1] + 10
         _dashed(crop, (ank[0], top), (ank[0], bot), WHITE, 2)
         cv2.line(crop, (int(hip[0]), int(top)), (int(hip[0]), int(bot)), col, t, cv2.LINE_AA)
-        cv2.arrowedLine(crop, (int(ank[0]), int(hip[1])), (int(hip[0]), int(hip[1])), col, t, cv2.LINE_AA,
-                        tipLength=0.25 if abs(hip[0] - ank[0]) > 8 else 0)
+        a, b = (int(ank[0]), int(hip[1])), (int(hip[0]), int(hip[1]))
+        if abs(hip[0] - ank[0]) > 8:
+            cv2.arrowedLine(crop, a, b, col, t, cv2.LINE_AA, tipLength=0.25)
+        else:  # 너무 짧으면 머리 없이 선만 (OpenCV 5 는 tipLength=0 을 허용하지 않음)
+            cv2.line(crop, a, b, col, t, cv2.LINE_AA)
         cv2.circle(crop, _pt(hip), 6, col, -1, cv2.LINE_AA)
         cv2.circle(crop, _pt(ank), 6, WHITE, -1, cv2.LINE_AA)
     elif metric == "lead_knee_angle":
