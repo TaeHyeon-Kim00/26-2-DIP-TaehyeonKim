@@ -1,0 +1,20 @@
+# GSPNet finetune_fold3 (finetune_real163, split3, epoch077, 검증 PCE-8 0.8352) 의 구조 설정만 남김.
+# 학습 데이터 경로 등은 뺐음. 가중치는 weights/finetune_fold3_fp16.pth.part*
+seq_length: 64
+num_classes: 8
+backbone: convnext_t
+use_pretrained: false        # 체크포인트로 덮어쓰므로 ImageNet 가중치를 내려받지 않음
+freeze_backbone: false
+yolo_weights: "yolo11x-pose.yaml"  # 구조만 생성 (가중치는 체크포인트의 pose.*)
+yolo_joints: kine
+use_rw: true
+rw_proj_dim: 16
+rw_input_dim: 2
+kine_boxcar_k: 7
+kine_pe_freqs: 0
+use_pose_lstm: true
+pose_lstm_hidden: 128
+pose_lstm_layers: 2
+lstm_hidden: 512
+lstm_layers: 2
+attn_type: null

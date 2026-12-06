@@ -1,0 +1,5 @@
+output/
+weights/*.pth
+weights/*.tmp
+.env
+__pycache__/
