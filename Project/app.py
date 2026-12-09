@@ -163,6 +163,12 @@ if "result" in st.session_state:
     fb = res["feedback"] or {}
     expl = {m["metric"]: m["explanation"] for m in fb.get("metrics", [])}
     adv = {m["metric"]: m.get("advice", "") for m in fb.get("metrics", [])}
+    if res.get("llm_error"):
+        busy = any(c in res["llm_error"] for c in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED"))
+        st.warning(("Gemini 서버가 지금 붐벼서 AI 코칭을 받지 못했어요. 자세 분석 결과는 아래에 그대로 있어요. "
+                    "잠시 뒤 다시 분석하거나, 사이드바에서 다른 AI 코칭 모델을 골라 보세요.") if busy
+                   else f"AI 코칭을 받지 못했어요 (자세 분석 결과는 아래에 그대로 있어요): {res['llm_error'][:200]}",
+                   icon="⚠️")
     if res["feedback"]:
         st.header("종합 판단")
         st.markdown(esc(fb.get("summary", "")))
@@ -193,7 +199,7 @@ if "result" in st.session_state:
             st.info(esc(expl[k]), icon="💬")
             if adv.get(k):
                 st.success(esc(adv[k]), icon="🏌️")
-        elif not res["feedback"]:
+        elif not res["feedback"] and not res.get("llm_error"):
             st.caption("LLM 피드백을 끄고 실행해 AI 설명이 없습니다.")
         st.divider()
 

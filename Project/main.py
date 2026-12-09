@@ -119,19 +119,23 @@ def run(video, view, model, out_dir, use_llm=True, test_mode=False, progress=Non
     prompt = build_prompt(cmp_df, view, test_mode=test_mode)
     with open(f"{out_dir}/prompt.txt", "w") as f:
         f.write(prompt)
-    feedback = None
+    feedback, llm_error = None, None
     if use_llm:
         step("llm")
-        feedback = generate(prompt, model=llm_model)  # None 이면 llm_generate.DEFAULT_MODEL
-        with open(f"{out_dir}/feedback.json", "w") as f:
-            json.dump(feedback, f, ensure_ascii=False, indent=2)
+        try:  # Gemini 과부하(503)·할당량(429) 등으로 실패해도 분석 결과는 그대로 돌려줌
+            feedback = generate(prompt, model=llm_model)  # None 이면 llm_generate.DEFAULT_MODEL
+            with open(f"{out_dir}/feedback.json", "w") as f:
+                json.dump(feedback, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            llm_error = str(e)
+            print(f"  [LLM] AI 피드백 생성 실패: {llm_error}")
     report = to_markdown(feedback, view, metric_images)
     with open(f"{out_dir}/feedback.md", "w") as f:
         f.write(report)
     print("\n" + report)
     print(f"\n저장: {out_dir}/")
     return dict(events=ev, keypoints=ext["keypoints"], metrics=metrics, comparison=cmp_df,
-                prompt=prompt, feedback=feedback, metric_images=metric_images, report=report)
+                prompt=prompt, feedback=feedback, llm_error=llm_error, metric_images=metric_images, report=report)
 
 
 def draw_metric_images(ext, cmp_df, view, out_dir):
