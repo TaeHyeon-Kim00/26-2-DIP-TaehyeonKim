@@ -60,7 +60,11 @@ with st.sidebar:
     use_llm = st.checkbox("LLM 피드백 생성 (Gemini)", value=HAS_KEY, disabled=not HAS_KEY)
     if not HAS_KEY:
         st.caption("GEMINI_API_KEY 가 설정되지 않아 AI 피드백 없이 분석합니다.")
-    test_mode = st.checkbox("시연용 데이터", value=False)
+    llm_key = st.radio("AI 코칭 모델", list(LLM_MODELS), format_func=lambda k: LLM_MODELS[k][1],
+                       disabled=not use_llm,
+                       help="빠른 모델: 몇 초 안에 답함. 정밀 모델: 답하기 전에 생각하는 단계가 있어 더 정확하지만 "
+                            "수십 초 걸릴 수 있음")
+    test_mode = False  # 프롬프트의 '시연용 데이터' 표시는 쓰지 않음 (항상 실제 사용자 영상으로 취급)
 
 # ---- 첫 화면: 제목 → ① 촬영 방향 카드 → ② 업로드 ----
 st.markdown('<div class="hero"><h1>⛳ Golf Swing Analyzer</h1></div>', unsafe_allow_html=True)
@@ -90,10 +94,6 @@ with col_up:
                           label_visibility="collapsed")
     if up is not None:
         st.video(up)
-    llm_key = st.radio("AI 코칭 모델", list(LLM_MODELS), format_func=lambda k: LLM_MODELS[k][1], horizontal=True,
-                       disabled=not use_llm,
-                       help="빠른 모델: 몇 초 안에 답함. 정밀 모델: 답하기 전에 생각하는 단계가 있어 더 정확하지만 "
-                            "수십 초 걸릴 수 있음")
     start = st.button("분석 시작", type="primary", use_container_width=True, disabled=up is None)
 with col_tip:
     st.markdown("""<div class="tip"><b>📸 촬영 팁</b><br>
