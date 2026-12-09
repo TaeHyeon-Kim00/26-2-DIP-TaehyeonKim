@@ -20,8 +20,13 @@ import re
 
 from calculate import EVENT_KO, METRIC_INFO, RESULT_GUIDE, md_escape, metric_sections
 
-DEFAULT_MODEL = "gemini-3.5-flash"
-FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-latest"]  # 기본 모델이 과부하(503)일 때 차례로
+# 앱에서 고르는 LLM (key → (모델 이름, 표시 이름)). 기본 = 빠른 모델
+LLM_MODELS = {
+    "fast": ("gemini-3.5-flash-lite", "⚡ 빠른 모델 (Flash-Lite)"),
+    "thinking": ("gemini-3.5-flash", "🧠 정밀 모델 (Flash · thinking)"),
+}
+DEFAULT_MODEL = LLM_MODELS["fast"][0]
+FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-latest"]  # 고른 모델이 과부하(503)일 때 차례로
 TEMPERATURE = 0.4  # 낮을수록 매번 비슷하고 보수적인 답 (조언이 너무 딱딱하지 않게 0.3 → 0.4)
 
 
@@ -140,7 +145,8 @@ def generate(prompt, model=None):
     # 재시도는 짧게(모델당 3번, 최대 ~20초), 계속 과부하(503)면 다음 모델로
     client = genai.Client(api_key=api_key, http_options=types.HttpOptions(
         timeout=120_000, retry_options=types.HttpRetryOptions(attempts=3, initial_delay=2, max_delay=10)))
-    models = [model or os.getenv("GEMINI_MODEL", DEFAULT_MODEL)] + FALLBACK_MODELS
+    first = model or os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
+    models = [first] + [m for m in FALLBACK_MODELS if m != first]
     for i, name in enumerate(models):
         try:
             response = client.models.generate_content(

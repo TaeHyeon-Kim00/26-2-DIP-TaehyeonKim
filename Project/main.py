@@ -66,7 +66,7 @@ STEPS = [("frames", "영상 프레임 추출"), ("events", "Top · Impact 자세
          ("metrics", "자세 지표 계산 · 프로와 비교"), ("draw", "결과 그림 그리기"), ("llm", "AI 코칭 작성 (Gemini)")]
 
 
-def run(video, view, model, out_dir, use_llm=True, test_mode=False, progress=None):
+def run(video, view, model, out_dir, use_llm=True, test_mode=False, progress=None, llm_model=None):
     step = progress or (lambda key: None)
     os.makedirs(out_dir, exist_ok=True)
 
@@ -122,7 +122,7 @@ def run(video, view, model, out_dir, use_llm=True, test_mode=False, progress=Non
     feedback = None
     if use_llm:
         step("llm")
-        feedback = generate(prompt)
+        feedback = generate(prompt, model=llm_model)  # None 이면 llm_generate.DEFAULT_MODEL
         with open(f"{out_dir}/feedback.json", "w") as f:
             json.dump(feedback, f, ensure_ascii=False, indent=2)
     report = to_markdown(feedback, view, metric_images)

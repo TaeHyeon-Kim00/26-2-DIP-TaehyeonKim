@@ -13,6 +13,7 @@ import time
 import streamlit as st
 
 from calculate import METRIC_INFO, RESULT_GUIDE, md_escape as esc, metric_sections
+from llm_generate import LLM_MODELS
 from main import ROOT, STEPS, run
 from model import DEFAULT_MODEL, load_models
 
@@ -89,6 +90,10 @@ with col_up:
                           label_visibility="collapsed")
     if up is not None:
         st.video(up)
+    llm_key = st.radio("AI 코칭 모델", list(LLM_MODELS), format_func=lambda k: LLM_MODELS[k][1], horizontal=True,
+                       disabled=not use_llm,
+                       help="빠른 모델: 몇 초 안에 답함. 정밀 모델: 답하기 전에 생각하는 단계가 있어 더 정확하지만 "
+                            "수십 초 걸릴 수 있음")
     start = st.button("분석 시작", type="primary", use_container_width=True, disabled=up is None)
 with col_tip:
     st.markdown("""<div class="tip"><b>📸 촬영 팁</b><br>
@@ -105,7 +110,9 @@ if up is not None and start:
         f.write(up.getbuffer())
 
     model = get_model(model_name, device)  # 페이지 끝에서 미리 불러와 두므로 보통 바로 반환
-    steps = [(k, t) for k, t in STEPS if use_llm or k != "llm"]
+    llm_name, llm_label = LLM_MODELS[llm_key]
+    steps = [(k, f"AI 코칭 작성 ({llm_label.split(' ', 1)[1]})" if k == "llm" else t)
+             for k, t in STEPS if use_llm or k != "llm"]
     with st.status("스윙 분석 중...", expanded=True) as status:
         board = st.empty()
 
@@ -118,7 +125,8 @@ if up is not None and start:
 
         t0 = time.time()
         try:
-            res = run(video_path, view, model, out_dir, use_llm=use_llm, test_mode=test_mode, progress=progress)
+            res = run(video_path, view, model, out_dir, use_llm=use_llm, test_mode=test_mode, progress=progress,
+                      llm_model=llm_name)
         except Exception as e:
             status.update(label="분석 실패", state="error")
             st.error(f"분석 실패: {e}")
