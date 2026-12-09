@@ -13,7 +13,7 @@ import time
 import streamlit as st
 
 from calculate import METRIC_INFO, RESULT_GUIDE, md_escape as esc, metric_sections
-from main import ROOT, run
+from main import ROOT, STEPS, run
 from model import DEFAULT_MODEL, load_models
 
 st.set_page_config(page_title="골프 스윙 분석", layout="wide")
@@ -62,13 +62,27 @@ if up is not None and st.button("분석 시작", type="primary"):
     with open(video_path, "wb") as f:
         f.write(up.getbuffer())
 
-    model = get_model(model_name, device)
-    with st.spinner("이벤트 검출 · 관절 추출 · 지표 계산 중..."):
+    model = get_model(model_name, device)  # 페이지 끝에서 미리 불러와 두므로 보통 바로 반환
+    steps = [(k, t) for k, t in STEPS if use_llm or k != "llm"]
+    with st.status("스윙 분석 중...", expanded=True) as status:
+        board = st.empty()
+
+        def progress(key):
+            """단계 목록을 다시 그림: 끝난 단계 ✅, 지금 단계 ⏳, 남은 단계 ▫️"""
+            i = [k for k, _ in steps].index(key)
+            board.markdown("  \n".join(f"{'✅' if j < i else '⏳' if j == i else '▫️'} {t}"
+                                     for j, (_, t) in enumerate(steps)))
+            status.update(label=f"{steps[i][1]} 중... ({i + 1}/{len(steps)})", expanded=True)
+
+        t0 = time.time()
         try:
-            res = run(video_path, view, model, out_dir, use_llm=use_llm, test_mode=test_mode)
+            res = run(video_path, view, model, out_dir, use_llm=use_llm, test_mode=test_mode, progress=progress)
         except Exception as e:
+            status.update(label="분석 실패", state="error")
             st.error(f"분석 실패: {e}")
             st.stop()
+        board.markdown("  \n".join(f"✅ {t}" for _, t in steps))
+        status.update(label=f"분석 완료 ({time.time() - t0:.0f}초)", state="complete", expanded=False)
     st.session_state["result"] = (res, out_dir, view)
 
 # ---- 결과 (session_state 에 두어 위젯 조작 시에도 유지) ----
@@ -137,3 +151,8 @@ if "result" in st.session_state:
         st.code(res["prompt"], language=None)
 
     st.caption(f"결과 저장 위치: {out_dir}")
+
+# ---- 모델 미리 불러오기 ----
+# 페이지를 다 그린 뒤 마지막에 호출 → 사용자가 촬영 방향을 고르고 영상을 올리는 동안 모델이 올라감.
+# cache_resource 라서 서버당 한 번만 실제로 불러오고 이후 재실행에서는 바로 반환
+get_model(model_name, device)

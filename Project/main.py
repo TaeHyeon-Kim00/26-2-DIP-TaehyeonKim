@@ -61,15 +61,23 @@ def draw_skeleton(img, kp, title):
     return img
 
 
-def run(video, view, model, out_dir, use_llm=True, test_mode=False):
+# 분석 단계 (앱 진행 표시용). run(progress=콜백) 이면 각 단계 시작 때 progress(key) 호출
+STEPS = [("frames", "영상 프레임 추출"), ("events", "Top · Impact 자세 검출 (GSPNet)"),
+         ("metrics", "자세 지표 계산 · 프로와 비교"), ("draw", "결과 그림 그리기"), ("llm", "AI 코칭 작성 (Gemini)")]
+
+
+def run(video, view, model, out_dir, use_llm=True, test_mode=False, progress=None):
+    step = progress or (lambda key: None)
     os.makedirs(out_dir, exist_ok=True)
 
     # 1. 전처리
+    step("frames")
     frames, info = preprocess_video(video)
     for w in info["warnings"]:
         print("  [경고]", w)
 
     # 2. Top / Impact 프레임 + 관절
+    step("events")
     ext = model.extract(frames, video)
     ev = ext["events"]
     print("  이벤트 프레임:", {e: ev["frames"][e] for e in ("Top", "Impact")},
@@ -86,6 +94,7 @@ def run(video, view, model, out_dir, use_llm=True, test_mode=False):
     pd.DataFrame(rows).to_csv(f"{out_dir}/keypoints.csv", index=False)
 
     # 3. 지표 계산 + GolfDB 비교
+    step("metrics")
     metrics = compute_metrics(ext["keypoints"], view)
     metrics.to_csv(f"{out_dir}/metrics.csv", index=False)
     cmp_df = compare_to_golfdb(metrics, ext["keypoints"])
@@ -103,6 +112,7 @@ def run(video, view, model, out_dir, use_llm=True, test_mode=False):
     print(cmp_df[cmp_df["핵심 지표"]].reindex(columns=cols).to_string())
 
     # 4. 지표별 그림 (Top / Impact 프레임 위에)
+    step("draw")
     metric_images = draw_metric_images(ext, cmp_df, view, out_dir)
 
     # 5. LLM
@@ -111,6 +121,7 @@ def run(video, view, model, out_dir, use_llm=True, test_mode=False):
         f.write(prompt)
     feedback = None
     if use_llm:
+        step("llm")
         feedback = generate(prompt)
         with open(f"{out_dir}/feedback.json", "w") as f:
             json.dump(feedback, f, ensure_ascii=False, indent=2)
