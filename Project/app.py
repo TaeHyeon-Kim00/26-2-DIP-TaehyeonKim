@@ -104,7 +104,7 @@ with col_tip:
 # ---- 예시 영상: 누르면 촬영 방향을 맞추고 바로 분석 ----
 EXAMPLES = [("face-on", "정면 예시", "pro_faceon"), ("down-the-line", "측면 예시", "pro_downtheline")]
 st.write("")
-st.markdown("**🎬 영상이 없다면? 프로 스윙 예시로 바로 체험해 보세요**")
+st.markdown("**🎬 예시 스윙으로 바로 체험해 보세요.**")
 for c, (key, title, stem) in zip(st.columns(4, gap="small"), EXAMPLES):
     with c, st.container(border=True):
         a, b = st.columns([1, 1.6], vertical_alignment="center")
