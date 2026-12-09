@@ -8,6 +8,7 @@ Streamlit Community Cloud: Main file path = Project/app.py, Secrets 에 GEMINI_A
 """
 
 import os
+import shutil
 import time
 
 import streamlit as st
@@ -101,13 +102,33 @@ with col_tip:
     · 카메라는 허리 높이에 고정<br>
     · 어드레스부터 피니시까지 3~5초</div>""", unsafe_allow_html=True)
 
-if up is not None and start:
-    stem = os.path.splitext(up.name)[0]
+# ---- 예시 영상: 누르면 촬영 방향을 맞추고 바로 분석 ----
+EXAMPLES = [("face-on", "정면 예시", "pro_faceon"), ("down-the-line", "측면 예시", "pro_downtheline")]
+st.write("")
+st.markdown("**🎬 영상이 없다면? 프로 스윙 예시로 바로 체험해 보세요**")
+for c, (key, title, stem) in zip(st.columns(4, gap="small"), EXAMPLES):
+    with c, st.container(border=True):
+        a, b = st.columns([1, 1.6], vertical_alignment="center")
+        with a:
+            st.image(os.path.join(ASSETS, "examples", f"{stem}.jpg"), use_container_width=True)
+        with b:
+            if st.button(f"▶ {title}", key=f"ex_{key}", use_container_width=True):
+                st.session_state["view"] = key            # ① 카드도 이 방향으로 바뀌도록
+                st.session_state["pending_example"] = stem
+                st.rerun()
+
+example = st.session_state.pop("pending_example", None)
+if example or (up is not None and start):
+    src_name = f"{example}.mp4" if example else up.name
+    stem = os.path.splitext(src_name)[0]
     out_dir = os.path.join(ROOT, "output", "app_runs", f"{time.strftime('%Y%m%d_%H%M%S')}_{stem}")
     os.makedirs(out_dir, exist_ok=True)
-    video_path = os.path.join(out_dir, up.name)
-    with open(video_path, "wb") as f:
-        f.write(up.getbuffer())
+    video_path = os.path.join(out_dir, src_name)
+    if example:
+        shutil.copy(os.path.join(ASSETS, "examples", src_name), video_path)
+    else:
+        with open(video_path, "wb") as f:
+            f.write(up.getbuffer())
 
     model = get_model(model_name, device)  # 페이지 끝에서 미리 불러와 두므로 보통 바로 반환
     llm_name, llm_label = LLM_MODELS[llm_key]
