@@ -99,8 +99,7 @@ with col_up:
 with col_tip:
     st.markdown("""<div class="tip"><b>📸 촬영 팁</b><br>
     · 머리부터 발끝까지 전신이 나오게<br>
-    · 카메라는 허리 높이에 고정<br>
-    · 어드레스부터 피니시까지 3~5초</div>""", unsafe_allow_html=True)
+    · 카메라는 허리 높이에 고정</div>""", unsafe_allow_html=True)
 
 # ---- 예시 영상: 누르면 촬영 방향을 맞추고 바로 분석 ----
 EXAMPLES = [("face-on", "정면 예시", "pro_faceon"), ("down-the-line", "측면 예시", "pro_downtheline")]
