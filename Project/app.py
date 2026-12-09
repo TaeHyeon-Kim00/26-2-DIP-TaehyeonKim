@@ -16,7 +16,22 @@ from calculate import METRIC_INFO, RESULT_GUIDE, md_escape as esc, metric_sectio
 from main import ROOT, STEPS, run
 from model import DEFAULT_MODEL, load_models
 
-st.set_page_config(page_title="골프 스윙 분석", layout="wide")
+st.set_page_config(page_title="Golf Swing Analyzer", page_icon="⛳", layout="wide",
+                   initial_sidebar_state="collapsed")
+ASSETS = os.path.join(ROOT, "assets")  # 촬영 방향 카드 사진 (GolfDB 박인비 선수 Address 프레임)
+st.markdown("""
+<style>
+.block-container {padding-top: 3.6rem; max-width: 1180px;}
+.hero {background: radial-gradient(1200px 300px at 85% -10%, rgba(255,255,255,.16), transparent 60%),
+                   linear-gradient(135deg, #0b3d2a 0%, #14603f 55%, #1f7a4d 100%);
+       border-radius: 22px; padding: 40px 48px; margin-bottom: 26px;}
+.hero h1 {color: #fff; font-size: 2.6rem; line-height: 1.2; font-weight: 800; margin: 0; padding: 0;}
+.sec {font-size: 1.35rem; font-weight: 800; color: #1f2937; margin: 6px 0 4px;}
+.tip {background: #fffbea; border: 1px solid #f3e3a0; border-radius: 14px; padding: 16px 18px; font-size: .92rem;
+      color: #4b5563; line-height: 1.7;}
+.tip b {color: #1f2937;}
+</style>
+""", unsafe_allow_html=True)
 
 # Gemini 키: 로컬은 .env, Streamlit Cloud 는 Secrets (st.secrets → 환경 변수로 넘김)
 try:
@@ -37,24 +52,51 @@ def get_model(name, device):
     return load_models(name, device or None)
 
 
-# ---- 사이드바: 입력 ----
+# ---- 사이드바: 기타 설정 (기본 접힘) ----
 with st.sidebar:
     st.header("설정")
-    view = st.radio("촬영 방향", ["face-on", "down-the-line"],
-                    format_func=lambda v: {"face-on": "정면 (face-on)", "down-the-line": "측면 (down-the-line)"}[v])
     model_name, device = DEFAULT_MODEL, ""
     use_llm = st.checkbox("LLM 피드백 생성 (Gemini)", value=HAS_KEY, disabled=not HAS_KEY)
     if not HAS_KEY:
         st.caption("GEMINI_API_KEY 가 설정되지 않아 AI 피드백 없이 분석합니다.")
     test_mode = st.checkbox("시연용 데이터", value=False)
 
-st.title("Golf Swing Analyzer")
-up = st.file_uploader("Upload your golf swing video!", type=["mp4", "mov", "avi", "mkv"])
+# ---- 첫 화면: 제목 → ① 촬영 방향 카드 → ② 업로드 ----
+st.markdown('<div class="hero"><h1>⛳ Golf Swing Analyzer</h1></div>', unsafe_allow_html=True)
 
-if up is not None:
-    st.video(up)
+st.markdown('<div class="sec">① 촬영 방향 선택</div>', unsafe_allow_html=True)
+VIEWS = [("face-on", "정면 (Face-on)", "골퍼 정면에서 촬영", "view_face_on.jpg"),
+         ("down-the-line", "측면 (Down-the-line)", "타깃 방향 뒤에서 촬영", "view_dtl.jpg")]
+view = st.session_state.setdefault("view", "face-on")
+for c, (key, title, desc, img) in zip(st.columns(2, gap="medium"), VIEWS):
+    with c, st.container(border=True):
+        a, b = st.columns([1, 1.4], vertical_alignment="center")
+        with a:
+            st.image(os.path.join(ASSETS, img), use_container_width=True)
+        with b:
+            st.markdown(f"#### {title}")
+            st.caption(desc)
+            if st.button("✓ 선택됨" if view == key else "이 방향으로 선택", key=f"view_{key}",
+                         type="primary" if view == key else "secondary", use_container_width=True):
+                st.session_state["view"] = key
+                st.rerun()
 
-if up is not None and st.button("분석 시작", type="primary"):
+st.write("")
+st.markdown('<div class="sec">② 스윙 영상 업로드</div>', unsafe_allow_html=True)
+col_up, col_tip = st.columns([1.6, 1], gap="medium")
+with col_up:
+    up = st.file_uploader("스윙 영상 (mp4 · mov · avi · mkv)", type=["mp4", "mov", "avi", "mkv"],
+                          label_visibility="collapsed")
+    if up is not None:
+        st.video(up)
+    start = st.button("분석 시작", type="primary", use_container_width=True, disabled=up is None)
+with col_tip:
+    st.markdown("""<div class="tip"><b>📸 촬영 팁</b><br>
+    · 머리부터 발끝까지 전신이 나오게<br>
+    · 카메라는 허리 높이에 고정<br>
+    · 어드레스부터 피니시까지 3~5초</div>""", unsafe_allow_html=True)
+
+if up is not None and start:
     stem = os.path.splitext(up.name)[0]
     out_dir = os.path.join(ROOT, "output", "app_runs", f"{time.strftime('%Y%m%d_%H%M%S')}_{stem}")
     os.makedirs(out_dir, exist_ok=True)
